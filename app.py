@@ -12,7 +12,6 @@ from sklearn.metrics import accuracy_score
 
 # ==========================================
 # SMART FARMING ASSISTANT
-# AI AGRICULTURE SCIENCE EXHIBITION PROJECT
 # ==========================================
 
 st.set_page_config(
@@ -21,6 +20,10 @@ st.set_page_config(
     layout="wide"
 )
 
+# ==========================================
+# SETTINGS
+# ==========================================
+
 DATA_URL = (
     "https://raw.githubusercontent.com/"
     "PAIshanMadusha/crop-recommendation-model/"
@@ -28,12 +31,12 @@ DATA_URL = (
 )
 
 FEATURES = [
-    "N", "P", "K", "temperature",
+    "n", "p", "k", "temperature",
     "humidity", "ph", "rainfall"
 ]
 
 # ==========================================
-# DESIGN
+# PROFESSIONAL DESIGN
 # ==========================================
 
 st.markdown("""
@@ -45,7 +48,7 @@ h1, h2, h3 {
     color: #176b3a;
 }
 div[data-testid="stMetric"] {
-    background: white;
+    background-color: white;
     padding: 15px;
     border-radius: 12px;
     border: 1px solid #dcebdc;
@@ -54,19 +57,21 @@ div[data-testid="stMetric"] {
     background-color: #218c50;
     color: white;
     border-radius: 9px;
-    border: none;
     font-weight: bold;
 }
 </style>
 """, unsafe_allow_html=True)
 
 # ==========================================
-# LOAD DATASET
+# LOAD CROP DATASET
 # ==========================================
 
 @st.cache_data(ttl=3600)
 def load_data():
+
     df = pd.read_csv(DATA_URL)
+
+    # Convert every column name to lowercase
     df.columns = df.columns.str.strip().str.lower()
 
     expected = [
@@ -74,10 +79,28 @@ def load_data():
         "humidity", "ph", "rainfall", "label"
     ]
 
-    if not all(col in df.columns for col in expected):
-        raise ValueError("Dataset columns are incorrect.")
+    missing = [
+        column for column in expected
+        if column not in df.columns
+    ]
 
-    df = df[expected].dropna()
+    if missing:
+        raise ValueError(
+            f"Dataset is missing these columns: {missing}"
+        )
+
+    df = df[expected].copy()
+
+    for column in expected[:-1]:
+        df[column] = pd.to_numeric(
+            df[column], errors="coerce"
+        )
+
+    df = df.dropna()
+
+    if df.empty:
+        raise ValueError("The crop dataset is empty.")
+
     return df
 
 
@@ -87,6 +110,7 @@ def load_data():
 
 @st.cache_resource
 def train_model():
+
     df = load_data()
 
     X = df[FEATURES]
@@ -109,36 +133,47 @@ def train_model():
     model.fit(X_train, y_train)
 
     predictions = model.predict(X_test)
-    accuracy = accuracy_score(y_test, predictions)
 
-    # Train final model on all available records
+    accuracy = accuracy_score(
+        y_test,
+        predictions
+    )
+
+    # Train the final model using all dataset records
     model.fit(X, y)
 
     return model, accuracy, df
 
 
 # ==========================================
-# LOAD APPLICATION DATA
+# START APPLICATION
 # ==========================================
 
 st.sidebar.title("🌱 Smart Farming")
 st.sidebar.caption("Intelligent Agriculture Assistant")
 
 try:
-    with st.spinner("Loading agricultural dataset and training AI..."):
+
+    with st.spinner(
+        "Loading agricultural data and training AI model..."
+    ):
         model, accuracy, df = train_model()
 
     st.sidebar.success("AI Model Ready")
 
 except Exception as error:
+
     st.error("Could not load the crop dataset.")
-    st.write("Please check your internet connection.")
+    st.write(
+        "Please check your internet connection "
+        "and try refreshing the application."
+    )
     st.code(str(error))
     st.stop()
 
 
 # ==========================================
-# NAVIGATION
+# MAIN MENU
 # ==========================================
 
 page = st.sidebar.radio(
@@ -154,73 +189,114 @@ page = st.sidebar.radio(
 )
 
 st.sidebar.markdown("---")
-st.sidebar.caption("Smart Agriculture for a Better Future 🌍")
+st.sidebar.caption(
+    "Smart Agriculture for a Better Future 🌍"
+)
 
 
 # ==========================================
-# DASHBOARD
+# 1. DASHBOARD
 # ==========================================
 
 if page == "🏠 Dashboard":
 
     st.title("🌱 Smart Farming Assistant")
-    st.subheader("Welcome to the Future of Agriculture!")
 
-    st.write(
-        "An intelligent educational application that uses "
-        "Machine Learning to help understand crop selection, "
-        "soil conditions and weather."
+    st.subheader(
+        "Welcome to the Future of Agriculture!"
     )
 
-    c1, c2, c3 = st.columns(3)
+    st.write("""
+    An educational application that demonstrates how
+    Machine Learning can help with crop selection,
+    soil analysis and weather information.
+    """)
 
-    c1.metric("Dataset Records", f"{len(df):,}")
-    c2.metric("Crop Categories", df["label"].nunique())
-    c3.metric("Model Test Accuracy", f"{accuracy * 100:.1f}%")
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Dataset Records",
+        f"{len(df):,}"
+    )
+
+    col2.metric(
+        "Crop Categories",
+        df["label"].nunique()
+    )
+
+    col3.metric(
+        "AI Test Accuracy",
+        f"{accuracy * 100:.1f}%"
+    )
 
     st.markdown("---")
 
-    st.subheader("🌾 Explore Your Farming Assistant")
+    st.subheader("Explore Smart Farming")
 
-    col1, col2 = st.columns(2)
+    left, right = st.columns(2)
 
-    with col1:
-        st.info("🌾 **Crop Recommendation**\n\n"
-                "Find a suitable crop using seven agricultural inputs.")
+    with left:
 
-        st.info("🧪 **Soil Analysis**\n\n"
-                "Understand soil nutrients and pH.")
+        st.info("""
+        🌾 **Crop Recommendation**
 
-        st.info("🌦️ **Weather Advice**\n\n"
-                "Check current weather conditions for a city.")
+        Predict a suitable crop using seven agricultural inputs.
+        """)
 
-    with col2:
-        st.info("📚 **Crop Library**\n\n"
-                "Explore the crops included in the dataset.")
+        st.info("""
+        🧪 **Soil Analysis**
 
-        st.info("🧠 **Machine Learning**\n\n"
-                "Uses a Random Forest classification model.")
+        Understand soil nutrients and pH values.
+        """)
 
-    st.subheader("📊 Crop Distribution")
+        st.info("""
+        🌦️ **Weather Advice**
+
+        Check current weather information.
+        """)
+
+    with right:
+
+        st.info("""
+        📚 **Crop Library**
+
+        Explore crops from the training dataset.
+        """)
+
+        st.info("""
+        🧠 **Machine Learning**
+
+        Uses a Random Forest classification model.
+        """)
+
+        st.info("""
+        📊 **Data Science**
+
+        Explore crop data and statistics.
+        """)
+
+    st.subheader("Crop Distribution")
 
     crop_counts = df["label"].value_counts()
+
     st.bar_chart(crop_counts)
 
     st.caption(
-        "Model accuracy is measured on a held-out test portion "
-        "of the educational dataset."
+        "Accuracy is calculated using a held-out test dataset."
     )
 
 
 # ==========================================
-# CROP RECOMMENDATION
+# 2. CROP RECOMMENDATION
 # ==========================================
 
 elif page == "🌾 Crop Recommendation":
 
     st.title("🌾 AI Crop Recommendation")
+
     st.write(
-        "Enter the soil and climate values to predict a suitable crop."
+        "Enter the soil and climate information "
+        "to receive a machine-learning prediction."
     )
 
     with st.form("crop_form"):
@@ -228,28 +304,56 @@ elif page == "🌾 Crop Recommendation":
         col1, col2 = st.columns(2)
 
         with col1:
+
             nitrogen = st.number_input(
-                "Nitrogen (N)", 0.0, 150.0, 90.0
+                "Nitrogen (N)",
+                min_value=0.0,
+                max_value=150.0,
+                value=90.0
             )
+
             phosphorus = st.number_input(
-                "Phosphorus (P)", 0.0, 150.0, 42.0
+                "Phosphorus (P)",
+                min_value=0.0,
+                max_value=150.0,
+                value=42.0
             )
+
             potassium = st.number_input(
-                "Potassium (K)", 0.0, 150.0, 43.0
+                "Potassium (K)",
+                min_value=0.0,
+                max_value=150.0,
+                value=43.0
             )
+
             temperature = st.number_input(
-                "Temperature (°C)", 0.0, 50.0, 25.0
+                "Temperature (°C)",
+                min_value=0.0,
+                max_value=50.0,
+                value=25.0
             )
 
         with col2:
+
             humidity = st.number_input(
-                "Humidity (%)", 0.0, 100.0, 80.0
+                "Humidity (%)",
+                min_value=0.0,
+                max_value=100.0,
+                value=80.0
             )
+
             ph = st.number_input(
-                "Soil pH", 0.0, 14.0, 6.5
+                "Soil pH",
+                min_value=0.0,
+                max_value=14.0,
+                value=6.5
             )
+
             rainfall = st.number_input(
-                "Rainfall (mm)", 0.0, 500.0, 200.0
+                "Rainfall (mm)",
+                min_value=0.0,
+                max_value=500.0,
+                value=200.0
             )
 
         submitted = st.form_submit_button(
@@ -273,55 +377,90 @@ elif page == "🌾 Crop Recommendation":
         )
 
         prediction = model.predict(input_data)[0]
-        probabilities = model.predict_proba(input_data)[0]
+
+        probabilities = model.predict_proba(
+            input_data
+        )[0]
 
         st.success(
-            f"🌾 Recommended crop: {prediction.upper()}"
+            f"🌾 Recommended Crop: {prediction.upper()}"
         )
 
         st.subheader("Top 3 Model Predictions")
 
-        top_indices = np.argsort(probabilities)[::-1][:3]
+        top_indices = np.argsort(
+            probabilities
+        )[::-1][:3]
 
         for index in top_indices:
+
             crop = model.classes_[index]
+
             confidence = probabilities[index] * 100
 
-            st.write(f"**{crop.title()}** — {confidence:.1f}%")
-            st.progress(float(probabilities[index]))
+            st.write(
+                f"**{crop.title()} — {confidence:.1f}%**"
+            )
 
-        st.info(
-            "This is an educational model prediction, "
-            "not a guarantee of crop success. Actual results "
-            "depend on local conditions and expert advice."
-        )
+            st.progress(
+                float(probabilities[index])
+            )
+
+        st.info("""
+        This is an educational machine-learning prediction.
+        It does not guarantee crop success. Actual farming
+        decisions should also consider local conditions,
+        soil tests and agricultural expert advice.
+        """)
 
 
 # ==========================================
-# SOIL ANALYSIS
+# 3. SOIL ANALYSIS
 # ==========================================
 
 elif page == "🧪 Soil Analysis":
 
     st.title("🧪 Soil Analysis")
-    st.write("Enter the soil nutrient values for a basic analysis.")
+
+    st.write(
+        "Enter soil nutrient values for a basic educational report."
+    )
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        n = st.number_input("Nitrogen (N)", 0.0, 150.0, 50.0)
+
+        n = st.number_input(
+            "Nitrogen (N)",
+            0.0, 150.0, 50.0,
+            key="soil_n"
+        )
 
     with col2:
-        p = st.number_input("Phosphorus (P)", 0.0, 150.0, 40.0)
+
+        p = st.number_input(
+            "Phosphorus (P)",
+            0.0, 150.0, 40.0,
+            key="soil_p"
+        )
 
     with col3:
-        k = st.number_input("Potassium (K)", 0.0, 150.0, 40.0)
 
-    soil_ph = st.slider("Soil pH", 0.0, 14.0, 6.5, 0.1)
+        k = st.number_input(
+            "Potassium (K)",
+            0.0, 150.0, 40.0,
+            key="soil_k"
+        )
+
+    soil_ph = st.slider(
+        "Soil pH",
+        0.0, 14.0, 6.5,
+        key="soil_ph"
+    )
 
     if st.button("Analyze My Soil"):
 
-        st.subheader("Soil Report")
+        st.subheader("Your Soil Report")
 
         a, b, c = st.columns(3)
 
@@ -332,16 +471,23 @@ elif page == "🧪 Soil Analysis":
         st.write(f"**Soil pH:** {soil_ph:.1f}")
 
         if soil_ph < 5.5:
-            st.warning("The soil is acidic.")
+
+            st.warning("Soil is acidic.")
+
         elif soil_ph > 7.5:
-            st.warning("The soil is alkaline.")
+
+            st.warning("Soil is alkaline.")
+
         else:
-            st.success("The soil is in a broadly suitable pH range for many crops.")
+
+            st.success(
+                "Soil pH is in a broadly suitable range for many crops."
+            )
 
         if n < 40:
             st.warning("Nitrogen value is relatively low.")
         else:
-            st.success("Nitrogen value is not low in this simple screening.")
+            st.success("Nitrogen value is not low in this screening.")
 
         if p < 20:
             st.warning("Phosphorus value is relatively low.")
@@ -350,13 +496,12 @@ elif page == "🧪 Soil Analysis":
             st.warning("Potassium value is relatively low.")
 
         st.caption(
-            "These are simplified educational indicators. "
-            "Laboratory soil testing is needed for reliable nutrient advice."
+            "For reliable soil recommendations, use a laboratory soil test."
         )
 
 
 # ==========================================
-# WEATHER ADVICE
+# 4. WEATHER ADVICE
 # ==========================================
 
 elif page == "🌦️ Weather Advice":
@@ -364,15 +509,19 @@ elif page == "🌦️ Weather Advice":
     st.title("🌦️ Live Weather Advice")
 
     st.write(
-        "Enter a city name to retrieve current weather conditions."
+        "Enter a city name to check current weather conditions."
     )
 
-    city = st.text_input("Enter city name", "Mumbai")
+    city = st.text_input(
+        "Enter City Name",
+        "Mumbai"
+    )
 
     if st.button("Check Live Weather"):
 
         try:
-            query = urllib.parse.urlencode({
+
+            geo_query = urllib.parse.urlencode({
                 "name": city,
                 "count": 1,
                 "language": "en",
@@ -381,16 +530,28 @@ elif page == "🌦️ Weather Advice":
 
             geo_url = (
                 "https://geocoding-api.open-meteo.com/v1/search?"
-                + query
+                + geo_query
             )
 
-            with urllib.request.urlopen(geo_url, timeout=15) as response:
-                geo = json.loads(response.read().decode())
+            with urllib.request.urlopen(
+                geo_url,
+                timeout=15
+            ) as response:
+
+                geo = json.loads(
+                    response.read().decode()
+                )
 
             if not geo.get("results"):
-                st.error("City not found. Please try another name.")
+
+                st.error(
+                    "City not found. Please enter another city."
+                )
+
             else:
+
                 place = geo["results"][0]
+
                 latitude = place["latitude"]
                 longitude = place["longitude"]
 
@@ -412,8 +573,10 @@ elif page == "🌦️ Weather Advice":
                 )
 
                 with urllib.request.urlopen(
-                    weather_url, timeout=15
+                    weather_url,
+                    timeout=15
                 ) as response:
+
                     weather = json.loads(
                         response.read().decode()
                     )
@@ -443,58 +606,74 @@ elif page == "🌦️ Weather Advice":
                 )
 
                 st.caption(
-                    "Live weather data provided by Open-Meteo."
+                    "Weather data provided by Open-Meteo."
                 )
 
                 if current["precipitation"] > 0:
+
                     st.info(
-                        "Precipitation is currently being reported. "
+                        "Precipitation is being reported. "
                         "Check field drainage and local forecasts."
                     )
+
                 else:
+
                     st.info(
                         "No current precipitation is reported. "
                         "Check soil moisture before irrigation."
                     )
 
                 if current["temperature_2m"] > 35:
+
                     st.warning(
-                        "High temperature: monitor crops and soil moisture."
+                        "High temperature. Monitor crops and soil moisture."
                     )
 
                 elif current["temperature_2m"] < 10:
+
                     st.warning(
-                        "Low temperature: check local crop protection guidance."
+                        "Low temperature. Check local crop protection advice."
                     )
 
                 else:
+
                     st.success(
                         "Temperature is within a moderate range."
                     )
 
         except Exception as error:
-            st.error("Could not retrieve weather information.")
+
+            st.error(
+                "Could not retrieve weather information."
+            )
+
             st.caption(str(error))
 
 
 # ==========================================
-# CROP LIBRARY
+# 5. CROP LIBRARY
 # ==========================================
 
 elif page == "📚 Crop Library":
 
     st.title("📚 Crop Information Library")
 
-    crops = sorted(df["label"].unique())
+    crops = sorted(
+        df["label"].unique()
+    )
 
     selected_crop = st.selectbox(
-        "Select a crop",
+        "Select a Crop",
         crops
     )
 
-    crop_data = df[df["label"] == selected_crop]
+    crop_data = df[
+        df["label"] == selected_crop
+    ]
 
-    st.subheader(selected_crop.title())
+    st.subheader(
+        selected_crop.title()
+    )
 
     st.metric(
         "Dataset Samples",
@@ -506,7 +685,10 @@ elif page == "📚 Crop Library":
     averages = crop_data[FEATURES].mean().round(2)
 
     for feature, value in averages.items():
-        st.write(f"**{feature.upper()}**: {value}")
+
+        st.write(
+            f"**{feature.upper()}:** {value}"
+        )
 
     st.write("### Sample Dataset Records")
 
@@ -516,13 +698,13 @@ elif page == "📚 Crop Library":
     )
 
     st.caption(
-        "These values describe the training dataset. "
-        "They are not universal requirements for every farm."
+        "These are averages from the training dataset, "
+        "not universal crop requirements."
     )
 
 
 # ==========================================
-# ABOUT PROJECT
+# 6. ABOUT PROJECT
 # ==========================================
 
 elif page == "ℹ️ About Project":
@@ -533,14 +715,14 @@ elif page == "ℹ️ About Project":
 
     st.write("""
     Smart Farming Assistant is an educational data-science
-    project designed to demonstrate how machine learning
-    can support agricultural decision-making.
+    project demonstrating how machine learning can support
+    agricultural decision-making.
 
-    The application uses soil nutrients and climate information
-    to predict a suitable crop from a sample dataset.
+    It uses soil nutrients and climate information to predict
+    suitable crops from a sample agricultural dataset.
     """)
 
-    st.subheader("🧠 Technology Used")
+    st.subheader("🧠 Technologies Used")
 
     technologies = [
         "Python",
@@ -548,18 +730,27 @@ elif page == "ℹ️ About Project":
         "Pandas",
         "NumPy",
         "Scikit-learn",
-        "Random Forest Machine Learning",
+        "Random Forest",
         "Open-Meteo Weather API"
     ]
 
     for technology in technologies:
+
         st.write("✅", technology)
 
     st.subheader("📊 Machine Learning Information")
 
-    st.write(f"Training dataset records: {len(df)}")
-    st.write(f"Crop categories: {df['label'].nunique()}")
-    st.write(f"Test accuracy: {accuracy * 100:.2f}%")
+    st.write(
+        f"Dataset records: {len(df)}"
+    )
+
+    st.write(
+        f"Crop categories: {df['label'].nunique()}"
+    )
+
+    st.write(
+        f"Test accuracy: {accuracy * 100:.2f}%"
+    )
 
     st.subheader("🎯 Project Objectives")
 
@@ -577,7 +768,7 @@ elif page == "ℹ️ About Project":
 
     st.caption(
         "Educational school science exhibition project. "
-        "Predictions should not replace local agricultural expertise."
+        "Predictions do not replace agricultural expertise."
     )
 
 
@@ -588,7 +779,11 @@ elif page == "ℹ️ About Project":
 st.markdown("---")
 
 st.markdown(
-    "<center>🌱 Smart Farming Assistant | "
-    "AI Agriculture Science Project</center>",
+    """
+    <center>
+    🌱 Smart Farming Assistant |
+    AI Agriculture Science Project
+    </center>
+    """,
     unsafe_allow_html=True
 )
