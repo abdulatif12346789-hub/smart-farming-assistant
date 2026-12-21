@@ -1,104 +1,145 @@
 
 import streamlit as st
 import pandas as pd
+import numpy as np
+import urllib.request
+import urllib.parse
+import json
 
-# --------------------------------
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+
+# ==========================================
 # SMART FARMING ASSISTANT
-# School Science Exhibition Project
-# --------------------------------
+# AI AGRICULTURE SCIENCE EXHIBITION PROJECT
+# ==========================================
 
 st.set_page_config(
     page_title="Smart Farming Assistant",
     page_icon="🌱",
-    layout="wide",
-    initial_sidebar_state="expanded"
+    layout="wide"
 )
 
-# Professional styling
+DATA_URL = (
+    "https://raw.githubusercontent.com/"
+    "PAIshanMadusha/crop-recommendation-model/"
+    "main/dataset/Crop_recommendation.csv"
+)
+
+FEATURES = [
+    "N", "P", "K", "temperature",
+    "humidity", "ph", "rainfall"
+]
+
+# ==========================================
+# DESIGN
+# ==========================================
+
 st.markdown("""
 <style>
-.main {
-    background-color: #f5f9f5;
-}
-[data-testid="stSidebar"] {
-    background-color: #e5f1e7;
+.stApp {
+    background-color: #f5faf5;
 }
 h1, h2, h3 {
     color: #176b3a;
 }
+div[data-testid="stMetric"] {
+    background: white;
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px solid #dcebdc;
+}
 .stButton button {
-    background-color: #168348;
+    background-color: #218c50;
     color: white;
-    border-radius: 10px;
+    border-radius: 9px;
     border: none;
     font-weight: bold;
-}
-.metric-card {
-    background: white;
-    padding: 18px;
-    border-radius: 12px;
-    border: 1px solid #dce9df;
-    text-align: center;
 }
 </style>
 """, unsafe_allow_html=True)
 
-# Crop information database
-crops = {
-    "Rice": {
-        "ph": "5.5 - 7.0",
-        "water": "High",
-        "soil": "Clayey or loamy",
-        "season": "Kharif",
-        "description": "Rice grows well in warm conditions with plenty of water."
-    },
-    "Wheat": {
-        "ph": "6.0 - 7.5",
-        "water": "Medium",
-        "soil": "Loamy",
-        "season": "Rabi",
-        "description": "Wheat grows well in cool weather and well-drained soil."
-    },
-    "Maize": {
-        "ph": "5.5 - 7.5",
-        "water": "Medium",
-        "soil": "Loamy",
-        "season": "Kharif",
-        "description": "Maize needs sunlight, moderate water and fertile soil."
-    },
-    "Cotton": {
-        "ph": "5.8 - 8.0",
-        "water": "Medium",
-        "soil": "Black soil",
-        "season": "Kharif",
-        "description": "Cotton grows well in warm weather and black soil."
-    },
-    "Sugarcane": {
-        "ph": "6.0 - 7.5",
-        "water": "High",
-        "soil": "Loamy",
-        "season": "Annual",
-        "description": "Sugarcane needs a warm climate and regular water."
-    },
-    "Groundnut": {
-        "ph": "6.0 - 7.0",
-        "water": "Medium",
-        "soil": "Sandy loam",
-        "season": "Kharif",
-        "description": "Groundnut prefers loose, well-drained soil."
-    },
-    "Soybean": {
-        "ph": "6.0 - 7.5",
-        "water": "Medium",
-        "soil": "Loamy",
-        "season": "Kharif",
-        "description": "Soybean grows well in warm weather and fertile soil."
-    }
-}
+# ==========================================
+# LOAD DATASET
+# ==========================================
 
-# Navigation
+@st.cache_data(ttl=3600)
+def load_data():
+    df = pd.read_csv(DATA_URL)
+    df.columns = df.columns.str.strip().str.lower()
+
+    expected = [
+        "n", "p", "k", "temperature",
+        "humidity", "ph", "rainfall", "label"
+    ]
+
+    if not all(col in df.columns for col in expected):
+        raise ValueError("Dataset columns are incorrect.")
+
+    df = df[expected].dropna()
+    return df
+
+
+# ==========================================
+# TRAIN MACHINE LEARNING MODEL
+# ==========================================
+
+@st.cache_resource
+def train_model():
+    df = load_data()
+
+    X = df[FEATURES]
+    y = df["label"]
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.20,
+        random_state=42,
+        stratify=y
+    )
+
+    model = RandomForestClassifier(
+        n_estimators=200,
+        random_state=42,
+        max_depth=15
+    )
+
+    model.fit(X_train, y_train)
+
+    predictions = model.predict(X_test)
+    accuracy = accuracy_score(y_test, predictions)
+
+    # Train final model on all available records
+    model.fit(X, y)
+
+    return model, accuracy, df
+
+
+# ==========================================
+# LOAD APPLICATION DATA
+# ==========================================
+
 st.sidebar.title("🌱 Smart Farming")
 st.sidebar.caption("Intelligent Agriculture Assistant")
+
+try:
+    with st.spinner("Loading agricultural dataset and training AI..."):
+        model, accuracy, df = train_model()
+
+    st.sidebar.success("AI Model Ready")
+
+except Exception as error:
+    st.error("Could not load the crop dataset.")
+    st.write("Please check your internet connection.")
+    st.code(str(error))
+    st.stop()
+
+
+# ==========================================
+# NAVIGATION
+# ==========================================
 
 page = st.sidebar.radio(
     "MAIN MENU",
@@ -112,318 +153,442 @@ page = st.sidebar.radio(
     ]
 )
 
-st.sidebar.divider()
-st.sidebar.success("Smart Agriculture for a Better Future")
+st.sidebar.markdown("---")
+st.sidebar.caption("Smart Agriculture for a Better Future 🌍")
 
-# Dashboard
+
+# ==========================================
+# DASHBOARD
+# ==========================================
+
 if page == "🏠 Dashboard":
 
     st.title("🌱 Smart Farming Assistant")
     st.subheader("Welcome to the Future of Agriculture!")
+
     st.write(
-        "An educational application that helps farmers "
-        "understand crop selection, soil conditions and weather."
+        "An intelligent educational application that uses "
+        "Machine Learning to help understand crop selection, "
+        "soil conditions and weather."
     )
 
-    st.image(
-        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1200",
-        use_container_width=True
-    )
+    c1, c2, c3 = st.columns(3)
 
-    st.markdown("## Our Features")
-
-    c1, c2 = st.columns(2)
-
-    with c1:
-        st.info("🌾 **Crop Recommendation**\n\nFind suitable crops using soil and environmental information.")
-
-        st.info("🧪 **Soil Analysis**\n\nUnderstand soil pH and soil suitability.")
-
-    with c2:
-        st.info("🌦️ **Weather Advice**\n\nGet general farming suggestions based on weather conditions.")
-
-        st.info("📚 **Crop Library**\n\nExplore information about different crops.")
+    c1.metric("Dataset Records", f"{len(df):,}")
+    c2.metric("Crop Categories", df["label"].nunique())
+    c3.metric("Model Test Accuracy", f"{accuracy * 100:.1f}%")
 
     st.markdown("---")
-    st.subheader("Our Mission")
-    st.write(
-        "To demonstrate how data science can support "
-        "agriculture and help farmers make informed decisions."
-    )
 
-# Crop recommendation
-elif page == "🌾 Crop Recommendation":
-
-    st.title("🌾 Smart Crop Recommendation")
-    st.write("Enter your farm conditions to receive a crop suggestion.")
+    st.subheader("🌾 Explore Your Farming Assistant")
 
     col1, col2 = st.columns(2)
 
     with col1:
-        nitrogen = st.number_input(
-            "Nitrogen (N)",
-            min_value=0,
-            max_value=200,
-            value=50
-        )
+        st.info("🌾 **Crop Recommendation**\n\n"
+                "Find a suitable crop using seven agricultural inputs.")
 
-        phosphorus = st.number_input(
-            "Phosphorus (P)",
-            min_value=0,
-            max_value=200,
-            value=40
-        )
+        st.info("🧪 **Soil Analysis**\n\n"
+                "Understand soil nutrients and pH.")
 
-        potassium = st.number_input(
-            "Potassium (K)",
-            min_value=0,
-            max_value=200,
-            value=40
-        )
+        st.info("🌦️ **Weather Advice**\n\n"
+                "Check current weather conditions for a city.")
 
     with col2:
-        ph = st.slider(
-            "Soil pH",
-            min_value=0.0,
-            max_value=14.0,
-            value=6.5,
-            step=0.1
-        )
+        st.info("📚 **Crop Library**\n\n"
+                "Explore the crops included in the dataset.")
 
-        rainfall = st.number_input(
-            "Rainfall (mm)",
-            min_value=0,
-            max_value=3000,
-            value=800
-        )
+        st.info("🧠 **Machine Learning**\n\n"
+                "Uses a Random Forest classification model.")
 
-        temperature = st.number_input(
-            "Temperature (°C)",
-            min_value=0.0,
-            max_value=50.0,
-            value=25.0
-        )
+    st.subheader("📊 Crop Distribution")
 
-    if st.button("🔍 Recommend My Crop", use_container_width=True):
+    crop_counts = df["label"].value_counts()
+    st.bar_chart(crop_counts)
 
-        recommendations = []
+    st.caption(
+        "Model accuracy is measured on a held-out test portion "
+        "of the educational dataset."
+    )
 
-        if rainfall >= 1000 and temperature >= 20:
-            recommendations.append("Rice")
 
-        if 400 <= rainfall <= 1000 and 15 <= temperature <= 30:
-            recommendations.append("Maize")
+# ==========================================
+# CROP RECOMMENDATION
+# ==========================================
 
-        if 300 <= rainfall <= 800 and 10 <= temperature <= 25:
-            recommendations.append("Wheat")
+elif page == "🌾 Crop Recommendation":
 
-        if 500 <= rainfall <= 1200 and 20 <= temperature <= 35:
-            recommendations.append("Soybean")
+    st.title("🌾 AI Crop Recommendation")
+    st.write(
+        "Enter the soil and climate values to predict a suitable crop."
+    )
 
-        if 400 <= rainfall <= 900 and 20 <= temperature <= 35:
-            recommendations.append("Groundnut")
+    with st.form("crop_form"):
 
-        if 500 <= rainfall <= 1200 and 20 <= temperature <= 35:
-            recommendations.append("Cotton")
+        col1, col2 = st.columns(2)
 
-        if ph < 5.0 or ph > 8.5:
-            st.warning(
-                "Your soil pH is outside the preferred range "
-                "for many crops. Consider a proper soil test."
+        with col1:
+            nitrogen = st.number_input(
+                "Nitrogen (N)", 0.0, 150.0, 90.0
+            )
+            phosphorus = st.number_input(
+                "Phosphorus (P)", 0.0, 150.0, 42.0
+            )
+            potassium = st.number_input(
+                "Potassium (K)", 0.0, 150.0, 43.0
+            )
+            temperature = st.number_input(
+                "Temperature (°C)", 0.0, 50.0, 25.0
             )
 
-        if recommendations:
-
-            st.success("Your suggested crops:")
-
-            for crop in recommendations:
-                st.markdown(f"### 🌱 {crop}")
-                st.write(crops[crop]["description"])
-
-        else:
-            st.warning(
-                "No suitable crop was identified by these simple rules. "
-                "Please consult a local agricultural expert."
+        with col2:
+            humidity = st.number_input(
+                "Humidity (%)", 0.0, 100.0, 80.0
+            )
+            ph = st.number_input(
+                "Soil pH", 0.0, 14.0, 6.5
+            )
+            rainfall = st.number_input(
+                "Rainfall (mm)", 0.0, 500.0, 200.0
             )
 
-        st.caption(
-            "Educational demonstration only. These suggestions are "
-            "rule-based, not predictions from a trained ML model."
+        submitted = st.form_submit_button(
+            "🌱 Predict Suitable Crop",
+            use_container_width=True
         )
 
-# Soil analysis
+    if submitted:
+
+        input_data = pd.DataFrame(
+            [[
+                nitrogen,
+                phosphorus,
+                potassium,
+                temperature,
+                humidity,
+                ph,
+                rainfall
+            ]],
+            columns=FEATURES
+        )
+
+        prediction = model.predict(input_data)[0]
+        probabilities = model.predict_proba(input_data)[0]
+
+        st.success(
+            f"🌾 Recommended crop: {prediction.upper()}"
+        )
+
+        st.subheader("Top 3 Model Predictions")
+
+        top_indices = np.argsort(probabilities)[::-1][:3]
+
+        for index in top_indices:
+            crop = model.classes_[index]
+            confidence = probabilities[index] * 100
+
+            st.write(f"**{crop.title()}** — {confidence:.1f}%")
+            st.progress(float(probabilities[index]))
+
+        st.info(
+            "This is an educational model prediction, "
+            "not a guarantee of crop success. Actual results "
+            "depend on local conditions and expert advice."
+        )
+
+
+# ==========================================
+# SOIL ANALYSIS
+# ==========================================
+
 elif page == "🧪 Soil Analysis":
 
     st.title("🧪 Soil Analysis")
+    st.write("Enter the soil nutrient values for a basic analysis.")
 
-    st.write("Enter your soil pH to understand its general condition.")
+    col1, col2, col3 = st.columns(3)
 
-    soil_ph = st.slider(
-        "Select Soil pH",
-        0.0, 14.0, 6.5, 0.1
-    )
+    with col1:
+        n = st.number_input("Nitrogen (N)", 0.0, 150.0, 50.0)
 
-    if st.button("Analyze Soil", use_container_width=True):
+    with col2:
+        p = st.number_input("Phosphorus (P)", 0.0, 150.0, 40.0)
+
+    with col3:
+        k = st.number_input("Potassium (K)", 0.0, 150.0, 40.0)
+
+    soil_ph = st.slider("Soil pH", 0.0, 14.0, 6.5, 0.1)
+
+    if st.button("Analyze My Soil"):
+
+        st.subheader("Soil Report")
+
+        a, b, c = st.columns(3)
+
+        a.metric("Nitrogen", f"{n:.1f}")
+        b.metric("Phosphorus", f"{p:.1f}")
+        c.metric("Potassium", f"{k:.1f}")
+
+        st.write(f"**Soil pH:** {soil_ph:.1f}")
 
         if soil_ph < 5.5:
-            st.warning("Your soil is strongly acidic or acidic.")
-            st.write("Some crops may have difficulty growing.")
-
-        elif soil_ph <= 7.5:
-            st.success("Your soil is slightly acidic to neutral.")
-            st.write("This pH range is suitable for many crops.")
-
-        elif soil_ph <= 8.5:
-            st.info("Your soil is alkaline.")
-            st.write("Check crop-specific pH requirements.")
-
+            st.warning("The soil is acidic.")
+        elif soil_ph > 7.5:
+            st.warning("The soil is alkaline.")
         else:
-            st.warning("Your soil is strongly alkaline.")
+            st.success("The soil is in a broadly suitable pH range for many crops.")
 
-    st.markdown("---")
-    st.subheader("Understanding Soil pH")
+        if n < 40:
+            st.warning("Nitrogen value is relatively low.")
+        else:
+            st.success("Nitrogen value is not low in this simple screening.")
 
-    st.write("""
-    - pH below 7: Acidic soil
-    - pH equal to 7: Neutral soil
-    - pH above 7: Alkaline soil
-    """)
+        if p < 20:
+            st.warning("Phosphorus value is relatively low.")
 
-    st.caption("A pH reading alone cannot determine overall soil fertility.")
+        if k < 20:
+            st.warning("Potassium value is relatively low.")
 
-# Weather advice
+        st.caption(
+            "These are simplified educational indicators. "
+            "Laboratory soil testing is needed for reliable nutrient advice."
+        )
+
+
+# ==========================================
+# WEATHER ADVICE
+# ==========================================
+
 elif page == "🌦️ Weather Advice":
 
-    st.title("🌦️ Weather-Based Farming Advice")
+    st.title("🌦️ Live Weather Advice")
 
-    st.write("Select the current weather conditions.")
-
-    temperature = st.slider(
-        "Temperature (°C)", 0, 50, 28
+    st.write(
+        "Enter a city name to retrieve current weather conditions."
     )
 
-    rainfall = st.slider(
-        "Rainfall (mm)", 0, 300, 50
-    )
+    city = st.text_input("Enter city name", "Mumbai")
 
-    humidity = st.slider(
-        "Humidity (%)", 0, 100, 60
-    )
+    if st.button("Check Live Weather"):
 
-    if st.button("Get Farming Advice", use_container_width=True):
+        try:
+            query = urllib.parse.urlencode({
+                "name": city,
+                "count": 1,
+                "language": "en",
+                "format": "json"
+            })
 
-        st.subheader("Your Farming Advice")
+            geo_url = (
+                "https://geocoding-api.open-meteo.com/v1/search?"
+                + query
+            )
 
-        if temperature > 35:
-            st.warning("High temperature: Monitor crops for heat stress.")
+            with urllib.request.urlopen(geo_url, timeout=15) as response:
+                geo = json.loads(response.read().decode())
 
-        elif temperature < 15:
-            st.info("Cool conditions: Check whether your crops suit this temperature.")
+            if not geo.get("results"):
+                st.error("City not found. Please try another name.")
+            else:
+                place = geo["results"][0]
+                latitude = place["latitude"]
+                longitude = place["longitude"]
 
-        else:
-            st.success("Temperature is moderate.")
+                weather_query = urllib.parse.urlencode({
+                    "latitude": latitude,
+                    "longitude": longitude,
+                    "current": (
+                        "temperature_2m,"
+                        "relative_humidity_2m,"
+                        "precipitation,"
+                        "weather_code"
+                    ),
+                    "timezone": "auto"
+                })
 
-        if rainfall < 20:
-            st.warning("Low rainfall: Monitor soil moisture and irrigation needs.")
+                weather_url = (
+                    "https://api.open-meteo.com/v1/forecast?"
+                    + weather_query
+                )
 
-        elif rainfall > 150:
-            st.warning("Heavy rainfall: Check field drainage.")
+                with urllib.request.urlopen(
+                    weather_url, timeout=15
+                ) as response:
+                    weather = json.loads(
+                        response.read().decode()
+                    )
 
-        else:
-            st.success("Rainfall is moderate.")
+                current = weather["current"]
 
-        if humidity > 80:
-            st.info("High humidity: Monitor crops for fungal diseases.")
+                st.subheader(
+                    f"Weather in {place['name']}, "
+                    f"{place.get('country', '')}"
+                )
 
-        else:
-            st.info("Continue monitoring crop and soil conditions.")
+                a, b, c = st.columns(3)
 
-    st.caption(
-        "These are general educational suggestions, not live weather forecasts."
-    )
+                a.metric(
+                    "Temperature",
+                    f"{current['temperature_2m']} °C"
+                )
 
-# Crop library
+                b.metric(
+                    "Humidity",
+                    f"{current['relative_humidity_2m']}%"
+                )
+
+                c.metric(
+                    "Precipitation",
+                    f"{current['precipitation']} mm"
+                )
+
+                st.caption(
+                    "Live weather data provided by Open-Meteo."
+                )
+
+                if current["precipitation"] > 0:
+                    st.info(
+                        "Precipitation is currently being reported. "
+                        "Check field drainage and local forecasts."
+                    )
+                else:
+                    st.info(
+                        "No current precipitation is reported. "
+                        "Check soil moisture before irrigation."
+                    )
+
+                if current["temperature_2m"] > 35:
+                    st.warning(
+                        "High temperature: monitor crops and soil moisture."
+                    )
+
+                elif current["temperature_2m"] < 10:
+                    st.warning(
+                        "Low temperature: check local crop protection guidance."
+                    )
+
+                else:
+                    st.success(
+                        "Temperature is within a moderate range."
+                    )
+
+        except Exception as error:
+            st.error("Could not retrieve weather information.")
+            st.caption(str(error))
+
+
+# ==========================================
+# CROP LIBRARY
+# ==========================================
+
 elif page == "📚 Crop Library":
 
     st.title("📚 Crop Information Library")
 
+    crops = sorted(df["label"].unique())
+
     selected_crop = st.selectbox(
-        "Choose a crop",
-        list(crops.keys())
+        "Select a crop",
+        crops
     )
 
-    data = crops[selected_crop]
+    crop_data = df[df["label"] == selected_crop]
 
-    st.subheader("🌱 " + selected_crop)
+    st.subheader(selected_crop.title())
 
-    st.success(data["description"])
+    st.metric(
+        "Dataset Samples",
+        len(crop_data)
+    )
 
-    col1, col2 = st.columns(2)
+    st.write("### Average Agricultural Conditions")
 
-    with col1:
-        st.metric("Preferred pH", data["ph"])
-        st.metric("Water Requirement", data["water"])
+    averages = crop_data[FEATURES].mean().round(2)
 
-    with col2:
-        st.metric("Suitable Soil", data["soil"])
-        st.metric("Growing Season", data["season"])
+    for feature, value in averages.items():
+        st.write(f"**{feature.upper()}**: {value}")
 
-    st.markdown("---")
+    st.write("### Sample Dataset Records")
 
-    st.subheader("All Available Crops")
-
-    df = pd.DataFrame([
-        {
-            "Crop": name,
-            "Soil": info["soil"],
-            "Water": info["water"],
-            "Season": info["season"],
-            "pH": info["ph"]
-        }
-        for name, info in crops.items()
-    ])
-
-    st.dataframe(df, use_container_width=True, hide_index=True)
-
-# About
-elif page == "ℹ️ About Project":
-
-    st.title("ℹ️ About Our Project")
-
-    st.subheader("Smart Farming Assistant")
-
-    st.write("""
-    Smart Farming Assistant is a school science exhibition project
-    demonstrating how Python and data science concepts can help
-    improve agricultural decision-making.
-    """)
-
-    st.markdown("### Technologies Used")
-
-    st.write("""
-    - Python: Main programming language
-    - Streamlit: Web application development
-    - Pandas: Data organisation and display
-    - Rule-based logic: Demonstration of crop recommendations
-    """)
-
-    st.markdown("### Project Objectives")
-
-    st.write("""
-    1. Demonstrate the use of technology in agriculture.
-    2. Explain the importance of soil and weather conditions.
-    3. Demonstrate how input data can produce useful suggestions.
-    4. Encourage smart and sustainable farming.
-    """)
-
-    st.markdown("---")
-
-    st.success("🌱 Smart Farming Today, Better Harvest Tomorrow!")
+    st.dataframe(
+        crop_data.head(10),
+        use_container_width=True
+    )
 
     st.caption(
-        "Developed as an educational science exhibition project."
+        "These values describe the training dataset. "
+        "They are not universal requirements for every farm."
     )
 
-st.sidebar.divider()
-st.sidebar.caption("© Smart Farming Assistant | Educational Project")
 
+# ==========================================
+# ABOUT PROJECT
+# ==========================================
+
+elif page == "ℹ️ About Project":
+
+    st.title("ℹ️ About Smart Farming Assistant")
+
+    st.subheader("🌱 Project Overview")
+
+    st.write("""
+    Smart Farming Assistant is an educational data-science
+    project designed to demonstrate how machine learning
+    can support agricultural decision-making.
+
+    The application uses soil nutrients and climate information
+    to predict a suitable crop from a sample dataset.
+    """)
+
+    st.subheader("🧠 Technology Used")
+
+    technologies = [
+        "Python",
+        "Streamlit",
+        "Pandas",
+        "NumPy",
+        "Scikit-learn",
+        "Random Forest Machine Learning",
+        "Open-Meteo Weather API"
+    ]
+
+    for technology in technologies:
+        st.write("✅", technology)
+
+    st.subheader("📊 Machine Learning Information")
+
+    st.write(f"Training dataset records: {len(df)}")
+    st.write(f"Crop categories: {df['label'].nunique()}")
+    st.write(f"Test accuracy: {accuracy * 100:.2f}%")
+
+    st.subheader("🎯 Project Objectives")
+
+    st.write("""
+    1. Demonstrate machine learning in agriculture.
+    2. Understand soil nutrient information.
+    3. Explore crop recommendation.
+    4. Display live weather information.
+    5. Promote data-driven farming education.
+    """)
+
+    st.success(
+        "Smart Agriculture for a Better Future! 🌍"
+    )
+
+    st.caption(
+        "Educational school science exhibition project. "
+        "Predictions should not replace local agricultural expertise."
+    )
+
+
+# ==========================================
+# FOOTER
+# ==========================================
+
+st.markdown("---")
+
+st.markdown(
+    "<center>🌱 Smart Farming Assistant | "
+    "AI Agriculture Science Project</center>",
+    unsafe_allow_html=True
+)
