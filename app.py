@@ -46,41 +46,6 @@ h1, h2, h3 {
     border: 1px solid #dce9df;
     text-align: center;
 }
-
-/* BOTTOM NAVIGATION BAR ONLY */
-[data-testid="stRadio"] {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    width: 100%;
-    z-index: 999999;
-    background: #ffffff;
-    border-top: 2px solid #dce9df;
-    padding: 10px 5px 12px 5px;
-    box-shadow: 0 -3px 12px rgba(0,0,0,0.08);
-}
-
-[data-testid="stRadio"] > label {
-    display: none;
-}
-
-[data-testid="stRadio"] div[role="radiogroup"] {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    justify-content: space-around;
-    gap: 4px;
-    overflow-x: auto;
-}
-
-[data-testid="stRadio"] label {
-    font-size: 11px;
-    white-space: nowrap;
-}
-
-[data-testid="stMainBlockContainer"] {
-    padding-bottom: 90px;
-}
 </style>
 """, unsafe_allow_html=True)
 
@@ -551,6 +516,21 @@ st.sidebar.selectbox(
     key="language"
 )
 
+page_keys = [
+    "dashboard",
+    "recommend",
+    "soil",
+    "weather",
+    "library",
+    "about"
+]
+
+page = st.sidebar.radio(
+    t("menu"),
+    page_keys,
+    format_func=lambda key: t(key)
+)
+
 st.sidebar.divider()
 st.sidebar.success(t("sidebar_success"))
 
@@ -562,28 +542,6 @@ st.sidebar.download_button(
     file_name="Smart_Farming_Assistant_Report.pdf",
     mime="application/pdf",
     use_container_width=True
-)
-
-# --------------------------------
-# BOTTOM NAVIGATION BAR
-# --------------------------------
-
-page_keys = [
-    "dashboard",
-    "recommend",
-    "soil",
-    "weather",
-    "library",
-    "about"
-]
-
-page = st.radio(
-    "Navigation",
-    page_keys,
-    format_func=lambda key: t(key),
-    horizontal=True,
-    label_visibility="collapsed",
-    key="bottom_navigation"
 )
 
 # --------------------------------
